@@ -42,14 +42,13 @@ const Map = () => {
   }, [location])
 
   useEffect(() => {
-    const getPointsRequest = () => {
-      // Try/catch & loading state are for future api request
+    const getPointsRequest = async () => {
       try {
-        const data = getPoints()
+        const data = await getPoints()
         setResult(data)
         setFiltered(data)
       } catch (err) {
-        console.log(err)
+        console.error('Error fetching points:', err)
       } finally {
         setLoading(false)
       }

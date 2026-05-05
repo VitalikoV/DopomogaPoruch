@@ -1,12 +1,12 @@
 import cn from 'classnames'
 import styles from './DropdownCheckbox.module.scss'
-import Checkbox from '../UI/Checkbox'
 import { Label } from '../../types'
 import { useEffect, useRef, useState } from 'react'
 import { useOnClickOutside } from '../../hooks/useOnClickOutside'
 import { ReactComponent as ArrowUpIcon } from '../../assets/icons/ic_arrow_up.svg'
 import { ReactComponent as ArrowDownIcon } from '../../assets/icons/ic_arrow_down.svg'
-
+import { DropdownItem } from './components/DropdownItem'
+import { DropdownActions } from './components/DropdownActions'
 
 type DropdownCheckboxProps = {
   title: string
@@ -49,34 +49,22 @@ const DropdownCheckbox = ({
     setIsExpanded((current) => !current)
   }
 
-  const handleItemClick = (id: number) => {
-    if (!selected.includes(id)) setSelected((current) => [...current, id])
-    else setSelected((current) => current.filter((num) => num !== id))
+  const handleItemToggle = (id: number) => {
+    setSelected((current) =>
+      current.includes(id) ? current.filter((num) => num !== id) : [...current, id]
+    )
   }
 
-  const clearCheckedArray = () => {
+  const handleClear = () => {
     onClear()
     setSelected([])
     setIsExpanded(false)
   }
 
-  const submitCheckedArray = () => {
+  const handleSubmit = () => {
     setIsExpanded(false)
     onSubmit(selected)
   }
-
-  const dropdown = options.map((option) => {
-    const Icon = option.icon
-    return (
-      <li key={option.id} className={styles.item} onClick={() => handleItemClick(option.id)}>
-        <Icon className={styles.icon} />
-        <div className={styles.listWrapper}>
-          <span>{option.name}</span>
-          <Checkbox isChecked={selected.includes(option.id)} onChange={() => {/**/}} />
-        </div>
-      </li>
-    )
-  })
 
   return (
     <div className={styles.dropdown}>
@@ -94,16 +82,17 @@ const DropdownCheckbox = ({
         )}
       </button>
       <ul ref={listRef} className={isExpanded ? cn(styles.list, styles.box) : styles.disabled}>
-        <div className={styles.wrapper}>{dropdown}</div>
-        <div className={styles.separator} />
-        <div className={styles.options}>
-          <button className={styles.clear} onClick={clearCheckedArray}>
-            Очистити
-          </button>
-          <button className={styles.show} onClick={submitCheckedArray}>
-            Показати
-          </button>
+        <div className={styles.wrapper}>
+          {options.map((option) => (
+            <DropdownItem
+              key={option.id}
+              option={option}
+              isSelected={selected.includes(option.id)}
+              onClick={() => handleItemToggle(option.id)}
+            />
+          ))}
         </div>
+        <DropdownActions onClear={handleClear} onSubmit={handleSubmit} />
       </ul>
     </div>
   )

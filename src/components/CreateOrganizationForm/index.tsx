@@ -2,24 +2,31 @@ import styles from './CreateOrganizationForm.module.scss'
 import { useState } from 'react'
 import { SimplePoint } from '../../types'
 import { labels as categories } from '../../content/labels'
+import { FormInput } from './components/FormInput'
+import { CoordinateInputs } from './components/CoordinateInputs'
+import { CategoriesGrid } from './components/CategoriesGrid'
+import { FormActions } from './components/FormActions'
+import { validateForm, createSimplePoint, FormDataType, FormErrors } from './utils'
 
 /* eslint-disable camelcase */
 type CreateOrganizationFormProps = {
-  onSubmit: (point: SimplePoint) => void
+  onSubmit: (point: SimplePoint) => Promise<void>
   onCancel: () => void
 }
 
-const CreateOrganizationForm = ({ onSubmit, onCancel }: CreateOrganizationFormProps) => {
-  const [formData, setFormData] = useState({
-    organization_name: '',
-    formatted_address: '',
-    lat: 0,
-    lng: 0,
-    is_open: true,
-    labels: [] as number[],
-  })
+const INITIAL_FORM_DATA: FormDataType = {
+  organization_name: '',
+  formatted_address: '',
+  lat: 0,
+  lng: 0,
+  is_open: true,
+  labels: [],
+}
 
-  const [errors, setErrors] = useState<Record<string, string>>({})
+const CreateOrganizationForm = ({ onSubmit, onCancel }: CreateOrganizationFormProps) => {
+  const [formData, setFormData] = useState<FormDataType>(INITIAL_FORM_DATA)
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target
@@ -38,104 +45,55 @@ const CreateOrganizationForm = ({ onSubmit, onCancel }: CreateOrganizationFormPr
     }))
   }
 
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {}
-
-    if (!formData.organization_name.trim()) {
-      newErrors.organization_name = 'Назва організації обов\'язкова'
-    }
-    if (!formData.formatted_address.trim()) {
-      newErrors.formatted_address = 'Адреса обов\'язкова'
-    }
-    if (formData.lat === 0 && formData.lng === 0) {
-      newErrors.coordinates = 'Координати обов\'язкові'
-    }
-    if (isNaN(formData.lat) || isNaN(formData.lng)) {
-      newErrors.coordinates = 'Координати повинні бути числами'
-    }
-
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!validateForm()) return
+    const formErrors = validateForm(formData)
+    setErrors(formErrors)
 
-    const newPoint: SimplePoint = {
-      id: Math.floor(Math.random() * 10000),
-      administrative_area_id: 0,
-      ...formData,
-      tz: 'Europe/Kyiv',
-      next_state: {
-        weekday: 2,
-        time: '18:00',
-      },
+    if (Object.keys(formErrors).length > 0) return
+
+    try {
+      setIsSubmitting(true)
+      const newPoint = createSimplePoint(formData)
+      await onSubmit(newPoint)
+    } finally {
+      setIsSubmitting(false)
     }
-
-    onSubmit(newPoint)
   }
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <h2 className={styles.title}>Створити нову організацію</h2>
 
-      <div className={styles.formGroup}>
-        <label htmlFor="organization_name">Назва організації *</label>
-        <input
-          id="organization_name"
-          name="organization_name"
-          type="text"
-          value={formData.organization_name}
-          onChange={handleChange}
-          placeholder="Введіть назву організації"
-        />
-        {errors.organization_name && <span className={styles.error}>{errors.organization_name}</span>}
-      </div>
+      <FormInput
+        id="organization_name"
+        name="organization_name"
+        label="Назва організації"
+        value={formData.organization_name}
+        onChange={handleChange}
+        error={errors.organization_name}
+        placeholder="Введіть назву організації"
+        required
+      />
 
-      <div className={styles.formGroup}>
-        <label htmlFor="formatted_address">Адреса *</label>
-        <input
-          id="formatted_address"
-          name="formatted_address"
-          type="text"
-          value={formData.formatted_address}
-          onChange={handleChange}
-          placeholder="Введіть адресу"
-        />
-        {errors.formatted_address && <span className={styles.error}>{errors.formatted_address}</span>}
-      </div>
+      <FormInput
+        id="formatted_address"
+        name="formatted_address"
+        label="Адреса"
+        value={formData.formatted_address}
+        onChange={handleChange}
+        error={errors.formatted_address}
+        placeholder="Введіть адресу"
+        required
+      />
 
-      <div className={styles.coordinatesGroup}>
-        <div className={styles.formGroup}>
-          <label htmlFor="lat">Широта (lat) *</label>
-          <input
-            id="lat"
-            name="lat"
-            type="number"
-            step="0.0001"
-            value={formData.lat}
-            onChange={handleChange}
-            placeholder="Напр: 49.8342148"
-          />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="lng">Довгота (lng) *</label>
-          <input
-            id="lng"
-            name="lng"
-            type="number"
-            step="0.0001"
-            value={formData.lng}
-            onChange={handleChange}
-            placeholder="Напр: 24.0158855"
-          />
-        </div>
-      </div>
-
-      {errors.coordinates && <span className={styles.error}>{errors.coordinates}</span>}
+      <CoordinateInputs
+        lat={formData.lat}
+        lng={formData.lng}
+        onChange={handleChange}
+        errors={errors}
+      />
 
       <div className={styles.formGroup}>
         <label htmlFor="is_open">
@@ -150,30 +108,13 @@ const CreateOrganizationForm = ({ onSubmit, onCancel }: CreateOrganizationFormPr
         </label>
       </div>
 
-      <div className={styles.formGroup}>
-        <label>Категорії</label>
-        <div className={styles.labelsGrid}>
-          {categories.map((category) => (
-            <label key={category.id} className={styles.labelCheckbox}>
-              <input
-                type="checkbox"
-                checked={formData.labels.includes(category.id)}
-                onChange={() => handleLabelToggle(category.id)}
-              />
-              <span>{category.name}</span>
-            </label>
-          ))}
-        </div>
-      </div>
+      <CategoriesGrid
+        categories={categories}
+        selectedLabels={formData.labels}
+        onToggle={handleLabelToggle}
+      />
 
-      <div className={styles.actions}>
-        <button type="button" className={styles.cancelBtn} onClick={onCancel}>
-          Скасувати
-        </button>
-        <button type="submit" className={styles.submitBtn}>
-          Створити організацію
-        </button>
-      </div>
+      <FormActions onCancel={onCancel} isSubmitting={isSubmitting} />
     </form>
   )
 }
